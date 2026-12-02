@@ -17,7 +17,7 @@ COPY . .
 RUN go mod tidy
 
 # Build with optimisations: strip debug info, disable CGO
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+RUN CGO_ENABLED=0 GOOS=linux \
     go build -ldflags="-s -w" -o main .
 
 # Final stage — minimal image
