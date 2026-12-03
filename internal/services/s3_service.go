@@ -21,21 +21,32 @@ type S3Service struct {
 	baseURL    string
 }
 
-func NewS3Service(accessKey, secretKey, bucket, region string) (*S3Service, error) {
-	// Create AWS session with credentials
-	sess, err := session.NewSession(&aws.Config{
+func NewS3Service(accessKey, secretKey, bucket, region, endpoint string) (*S3Service, error) {
+	cfg := &aws.Config{
 		Region:      aws.String(region),
 		Credentials: credentials.NewStaticCredentials(accessKey, secretKey, ""),
-	})
+	}
+
+	// Use custom endpoint for Cloudflare R2 or any S3-compatible storage
+	if endpoint != "" {
+		cfg.Endpoint = aws.String(endpoint)
+		cfg.S3ForcePathStyle = aws.Bool(true)
+	}
+
+	sess, err := session.NewSession(cfg)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create AWS session: %w", err)
 	}
 
-	// Create S3 client
 	client := s3.New(sess)
 
-	// Construct base URL for public access
-	baseURL := fmt.Sprintf("https://%s.s3.%s.amazonaws.com", bucket, region)
+	// Base URL: use custom endpoint + bucket for R2, otherwise standard AWS URL
+	var baseURL string
+	if endpoint != "" {
+		baseURL = fmt.Sprintf("%s/%s", endpoint, bucket)
+	} else {
+		baseURL = fmt.Sprintf("https://%s.s3.%s.amazonaws.com", bucket, region)
+	}
 
 	logrus.WithFields(logrus.Fields{
 		"bucket": bucket,

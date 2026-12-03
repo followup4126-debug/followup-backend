@@ -91,7 +91,7 @@ func main() {
 	
 	// Initialize S3 service if credentials are provided
 	if cfg.AWSAccessKey != "" && cfg.AWSSecretKey != "" && cfg.AWSBucket != "" {
-		s3Service, err := services.NewS3Service(cfg.AWSAccessKey, cfg.AWSSecretKey, cfg.AWSBucket, cfg.AWSRegion)
+		s3Service, err := services.NewS3Service(cfg.AWSAccessKey, cfg.AWSSecretKey, cfg.AWSBucket, cfg.AWSRegion, cfg.AWSEndpoint)
 		if err != nil {
 			logrus.Warn("S3 service not configured: ", err)
 		} else {

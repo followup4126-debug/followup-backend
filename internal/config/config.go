@@ -23,11 +23,12 @@ type Config struct {
 	GoogleCloudProjectID     string
 	GoogleCredentials        string
 	
-	// AWS S3 Configuration
+	// AWS S3 / Cloudflare R2 Configuration
 	AWSAccessKey             string
 	AWSSecretKey             string
 	AWSBucket                string
 	AWSRegion                string
+	AWSEndpoint              string
 	
 	// Free Content Sources
 	RSSFeeds                 []string
@@ -55,11 +56,12 @@ func Load() *Config {
 		GoogleCloudProjectID: getEnv("GOOGLE_CLOUD_PROJECT_ID", ""),
 		GoogleCredentials:    getEnv("GOOGLE_APPLICATION_CREDENTIALS", ""),
 		
-		// AWS S3 Configuration
+		// AWS S3 / Cloudflare R2 Configuration
 		AWSAccessKey:         getEnv("AWS_ACCESS_KEY_ID", ""),
 		AWSSecretKey:         getEnv("AWS_SECRET_ACCESS_KEY", ""),
 		AWSBucket:            getEnv("AWS_BUCKET", ""),
-		AWSRegion:            getEnv("AWS_REGION", "eu-west-2"),
+		AWSRegion:            getEnv("AWS_REGION", "auto"),
+		AWSEndpoint:          getEnv("AWS_ENDPOINT", ""),
 		
 		// Free Content Sources
 		RSSFeeds:             getEnvAsSlice("RSS_FEEDS", ","),
