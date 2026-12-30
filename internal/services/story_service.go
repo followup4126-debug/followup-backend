@@ -190,8 +190,9 @@ func (s *StoryService) UnfollowStory(userID, storyID string) error {
 	return nil
 }
 
-// GetFollowedStories returns all stories followed by userID.
-func (s *StoryService) GetFollowedStories(userID string) ([]models.Story, error) {
+// GetFollowedStories returns all stories followed by userID, each enriched
+// with its development timeline from the story_lifecycles collection.
+func (s *StoryService) GetFollowedStories(userID string) ([]models.FollowedStory, error) {
 	cursor, err := s.db.StoryFollows().Find(
 		context.Background(),
 		bson.M{"user_id": userID},
@@ -207,7 +208,7 @@ func (s *StoryService) GetFollowedStories(userID string) ([]models.Story, error)
 	}
 
 	if len(follows) == 0 {
-		return []models.Story{}, nil
+		return []models.FollowedStory{}, nil
 	}
 
 	// Collect all followed story IDs
@@ -232,7 +233,41 @@ func (s *StoryService) GetFollowedStories(userID string) ([]models.Story, error)
 		return nil, fmt.Errorf("failed to decode story documents: %w", err)
 	}
 
-	return stories, nil
+	// Fetch lifecycle documents for all followed stories in a single query
+	lifecycleCursor, err := s.db.StoryLifecycles().Find(
+		context.Background(),
+		bson.M{"story_id": bson.M{"$in": ids}},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch story lifecycles: %w", err)
+	}
+	defer lifecycleCursor.Close(context.Background())
+
+	var lifecycles []models.StoryLifecycle
+	if err := lifecycleCursor.All(context.Background(), &lifecycles); err != nil {
+		return nil, fmt.Errorf("failed to decode story lifecycles: %w", err)
+	}
+
+	// Build a map from story ID to its developments for O(1) lookup
+	developmentsByStory := make(map[primitive.ObjectID][]models.Development, len(lifecycles))
+	for _, lc := range lifecycles {
+		developmentsByStory[lc.StoryID] = lc.Developments
+	}
+
+	// Combine story metadata with developments
+	result := make([]models.FollowedStory, 0, len(stories))
+	for _, story := range stories {
+		devs := developmentsByStory[story.ID]
+		if devs == nil {
+			devs = []models.Development{}
+		}
+		result = append(result, models.FollowedStory{
+			Story:        story,
+			Developments: devs,
+		})
+	}
+
+	return result, nil
 }
 
 // GetAllFollowedStories returns every story that at least one user follows.

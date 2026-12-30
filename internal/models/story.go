@@ -74,6 +74,13 @@ type KPIMetrics struct {
 	APICallsCount   map[string]int     `bson:"api_calls_count" json:"api_calls_count"`
 }
 
+// FollowedStory combines story metadata with its development timeline.
+// Returned by GET /api/v1/stories/followed.
+type FollowedStory struct {
+	Story
+	Developments []Development `bson:"developments" json:"developments"`
+}
+
 // StoryFollow records which user follows which story
 type StoryFollow struct {
 	ID        primitive.ObjectID `bson:"_id,omitempty" json:"id"`
