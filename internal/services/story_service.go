@@ -103,7 +103,9 @@ func (s *StoryService) AddDevelopment(storyID string, development models.Develop
 	}
 
 	development.ID = primitive.NewObjectID().Hex()
-	development.Timestamp = time.Now()
+	if development.Timestamp.IsZero() {
+		development.Timestamp = time.Now()
+	}
 
 	update := bson.M{
 		"$push": bson.M{"developments": development},
