@@ -235,6 +235,51 @@ func (s *StoryService) GetFollowedStories(userID string) ([]models.Story, error)
 	return stories, nil
 }
 
+// GetAllFollowedStories returns every story that at least one user follows.
+// Used by the diff engine to check for new developments regardless of user.
+func (s *StoryService) GetAllFollowedStories() ([]models.Story, error) {
+	cursor, err := s.db.StoryFollows().Find(context.Background(), bson.M{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to query story follows: %w", err)
+	}
+	defer cursor.Close(context.Background())
+
+	var follows []models.StoryFollow
+	if err := cursor.All(context.Background(), &follows); err != nil {
+		return nil, fmt.Errorf("failed to decode story follows: %w", err)
+	}
+
+	if len(follows) == 0 {
+		return []models.Story{}, nil
+	}
+
+	// Deduplicate story IDs
+	seen := make(map[primitive.ObjectID]struct{}, len(follows))
+	ids := make([]primitive.ObjectID, 0, len(follows))
+	for _, f := range follows {
+		if _, ok := seen[f.StoryID]; !ok {
+			seen[f.StoryID] = struct{}{}
+			ids = append(ids, f.StoryID)
+		}
+	}
+
+	storyCursor, err := s.db.Stories().Find(
+		context.Background(),
+		bson.M{"_id": bson.M{"$in": ids}},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch followed story documents: %w", err)
+	}
+	defer storyCursor.Close(context.Background())
+
+	var stories []models.Story
+	if err := storyCursor.All(context.Background(), &stories); err != nil {
+		return nil, fmt.Errorf("failed to decode story documents: %w", err)
+	}
+
+	return stories, nil
+}
+
 // GetActiveStories returns all active stories, newest first
 func (s *StoryService) GetActiveStories() ([]models.Story, error) {
 	opts := options.Find().SetSort(bson.M{"created_at": -1})

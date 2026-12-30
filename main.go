@@ -48,7 +48,7 @@ func main() {
 
 	// Initialize services
 	storyService := services.NewStoryService(db, redis)
-	diffEngine := services.NewDiffEngine(redis)
+	diffEngine := services.NewDiffEngine(redis, db, storyService)
 	aiService := services.NewAIService(cfg.GeminiAPIKey, cfg.NewsAPIKey)
 	
 	// Configure D-ID if API key is provided

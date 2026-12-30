@@ -99,14 +99,24 @@ func (wp *WorkerPool) startPeriodicMonitoring() {
 	ticker := time.NewTicker(5 * time.Minute) // Check every 5 minutes
 	defer ticker.Stop()
 
+	followupTicker := time.NewTicker(30 * time.Minute) // Check followed stories every 30 minutes
+	defer followupTicker.Stop()
+
 	for {
 		select {
 		case <-ticker.C:
 			wp.monitorActiveStories()
+		case <-followupTicker.C:
+			wp.checkFollowedStories()
 		case <-wp.ctx.Done():
 			return
 		}
 	}
+}
+
+func (wp *WorkerPool) checkFollowedStories() {
+	logrus.Info("Worker pool: running followed-story diff check")
+	wp.diffEngine.CheckFollowedStories()
 }
 
 func (wp *WorkerPool) monitorActiveStories() {
