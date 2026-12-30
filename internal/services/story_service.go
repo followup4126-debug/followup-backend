@@ -141,6 +141,100 @@ func (s *StoryService) AddDevelopment(storyID string, development models.Develop
 	return nil
 }
 
+// FollowStory records that userID wants to follow the given story.
+// A second call for the same (userID, storyID) pair is a no-op.
+func (s *StoryService) FollowStory(userID, storyID string) error {
+	objectID, err := primitive.ObjectIDFromHex(storyID)
+	if err != nil {
+		return fmt.Errorf("invalid story ID: %w", err)
+	}
+
+	filter := bson.M{"story_id": objectID, "user_id": userID}
+	update := bson.M{
+		"$setOnInsert": models.StoryFollow{
+			ID:        primitive.NewObjectID(),
+			StoryID:   objectID,
+			UserID:    userID,
+			CreatedAt: time.Now(),
+		},
+	}
+	opts := options.Update().SetUpsert(true)
+
+	_, err = s.db.StoryFollows().UpdateOne(context.Background(), filter, update, opts)
+	if err != nil {
+		s.logTelemetry("follow_story", &objectID, false, err.Error(), 0)
+		return fmt.Errorf("failed to follow story: %w", err)
+	}
+
+	s.logTelemetry("follow_story", &objectID, true, "", 0)
+	return nil
+}
+
+// UnfollowStory removes the follow relationship for userID and storyID.
+func (s *StoryService) UnfollowStory(userID, storyID string) error {
+	objectID, err := primitive.ObjectIDFromHex(storyID)
+	if err != nil {
+		return fmt.Errorf("invalid story ID: %w", err)
+	}
+
+	_, err = s.db.StoryFollows().DeleteOne(
+		context.Background(),
+		bson.M{"story_id": objectID, "user_id": userID},
+	)
+	if err != nil {
+		s.logTelemetry("unfollow_story", &objectID, false, err.Error(), 0)
+		return fmt.Errorf("failed to unfollow story: %w", err)
+	}
+
+	s.logTelemetry("unfollow_story", &objectID, true, "", 0)
+	return nil
+}
+
+// GetFollowedStories returns all stories followed by userID.
+func (s *StoryService) GetFollowedStories(userID string) ([]models.Story, error) {
+	cursor, err := s.db.StoryFollows().Find(
+		context.Background(),
+		bson.M{"user_id": userID},
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query followed stories: %w", err)
+	}
+	defer cursor.Close(context.Background())
+
+	var follows []models.StoryFollow
+	if err := cursor.All(context.Background(), &follows); err != nil {
+		return nil, fmt.Errorf("failed to decode followed stories: %w", err)
+	}
+
+	if len(follows) == 0 {
+		return []models.Story{}, nil
+	}
+
+	// Collect all followed story IDs
+	ids := make([]primitive.ObjectID, 0, len(follows))
+	for _, f := range follows {
+		ids = append(ids, f.StoryID)
+	}
+
+	opts := options.Find().SetSort(bson.M{"created_at": -1})
+	storyCursor, err := s.db.Stories().Find(
+		context.Background(),
+		bson.M{"_id": bson.M{"$in": ids}},
+		opts,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch followed story documents: %w", err)
+	}
+	defer storyCursor.Close(context.Background())
+
+	var stories []models.Story
+	if err := storyCursor.All(context.Background(), &stories); err != nil {
+		return nil, fmt.Errorf("failed to decode story documents: %w", err)
+	}
+
+	return stories, nil
+}
+
 // GetActiveStories returns all active stories, newest first
 func (s *StoryService) GetActiveStories() ([]models.Story, error) {
 	opts := options.Find().SetSort(bson.M{"created_at": -1})

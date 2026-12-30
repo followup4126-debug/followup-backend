@@ -74,6 +74,14 @@ type KPIMetrics struct {
 	APICallsCount   map[string]int     `bson:"api_calls_count" json:"api_calls_count"`
 }
 
+// StoryFollow records which user follows which story
+type StoryFollow struct {
+	ID        primitive.ObjectID `bson:"_id,omitempty" json:"id"`
+	StoryID   primitive.ObjectID `bson:"story_id" json:"story_id"`
+	UserID    string             `bson:"user_id" json:"user_id"`
+	CreatedAt time.Time          `bson:"created_at" json:"created_at"`
+}
+
 // NewsReport represents a correspondent's edited news report
 type NewsReport struct {
 	ID          primitive.ObjectID       `bson:"_id,omitempty" json:"id"`

@@ -68,3 +68,7 @@ func (m *MongoDB) KPIDashboard() *mongo.Collection {
 func (m *MongoDB) NewsReports() *mongo.Collection {
 	return m.Database.Collection("news_reports")
 }
+
+func (m *MongoDB) StoryFollows() *mongo.Collection {
+	return m.Database.Collection("story_follows")
+}

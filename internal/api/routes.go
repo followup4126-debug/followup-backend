@@ -16,8 +16,13 @@ func SetupRoutes(router *gin.RouterGroup, storyService *services.StoryService, d
 	{
 		stories.GET("", getActiveStories(storyService))
 		stories.POST("", createStory(storyService))
+		// Static routes must be registered before parameterised routes
+		stories.GET("/followed", requireAuth(), getFollowedStories(storyService))
 		stories.GET("/:id/context", getStoryContext(storyService))
 		stories.GET("/:id/diff-stats", getStoryDiffStats(diffEngine))
+		stories.POST("/:id/follow", requireAuth(), followStory(storyService))
+		stories.DELETE("/:id/follow", requireAuth(), unfollowStory(storyService))
+		stories.POST("/:id/developments", requireAuth(), addDevelopment(storyService))
 	}
 
 	// Health and metrics routes
@@ -85,6 +90,70 @@ func getStoryDiffStats(diffEngine *services.DiffEngine) gin.HandlerFunc {
 		}
 
 		c.JSON(http.StatusOK, stats)
+	}
+}
+
+func followStory(storyService *services.StoryService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		userID, _ := c.Get("userID")
+		storyID := c.Param("id")
+
+		if err := storyService.FollowStory(userID.(string), storyID); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{"message": "Story followed"})
+	}
+}
+
+func unfollowStory(storyService *services.StoryService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		userID, _ := c.Get("userID")
+		storyID := c.Param("id")
+
+		if err := storyService.UnfollowStory(userID.(string), storyID); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{"message": "Story unfollowed"})
+	}
+}
+
+func getFollowedStories(storyService *services.StoryService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		userID, _ := c.Get("userID")
+
+		stories, err := storyService.GetFollowedStories(userID.(string))
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{
+			"stories": stories,
+			"count":   len(stories),
+		})
+	}
+}
+
+func addDevelopment(storyService *services.StoryService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		storyID := c.Param("id")
+
+		var dev models.Development
+		if err := c.ShouldBindJSON(&dev); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+
+		if err := storyService.AddDevelopment(storyID, dev); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+
+		c.JSON(http.StatusCreated, gin.H{"message": "Development added"})
 	}
 }
 
