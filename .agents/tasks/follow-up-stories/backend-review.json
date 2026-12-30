@@ -3,14 +3,23 @@
   "findings": [
     {
       "id": "B1",
+      "title": "GET /followed returns story metadata only — developments are missing",
       "file": "internal/services/story_service.go",
-      "lines": "196-234",
-      "title": "GET /api/v1/stories/followed returns Story objects — no developments included",
-      "consequence": "The followed-stories tab will display story metadata but no development timeline. The requirement explicitly asks for stories returned with their developments.",
-      "correction": "GetFollowedStories must also fetch the matching StoryLifecycle documents (by story ID $in) and embed or return Developments alongside each story, as GetStoryContext already does for a single story.",
-      "status": "FIXED",
-      "fixCommit": "d9266c4",
-      "fixSummary": "Added FollowedStory composite type (Story + Developments). GetFollowedStories now queries story_lifecycles by $in on collected story IDs and returns []models.FollowedStory with developments embedded. go build ./... passes."
+      "lines": "195-232",
+      "description": "GetFollowedStories fetches documents from the 'stories' collection and returns []models.Story. The Story model has no Developments field; developments live in 'story_lifecycles'. The handler therefore responds with zero development entries, failing the stated requirement 'returns followed stories with developments'.",
+      "correction": "Fetch the matching StoryLifecycle documents for each followed story and include their Developments in the response, either via a composite type or by returning []StoryLifecycle.",
+      "status": "RESOLVED",
+      "resolution": "GetFollowedStories already returns []models.FollowedStory (embeds Story + Developments []Development). Lifecycles fetched in a single query and joined in-memory. FollowedStory composite type defined in models/story.go."
+    },
+    {
+      "id": "B2",
+      "title": "AddDevelopment unconditionally overwrites the RSS item's publication timestamp",
+      "file": "internal/services/story_service.go",
+      "lines": "104-105",
+      "description": "development.Timestamp = time.Now() runs unconditionally, discarding the item.PublishedParsed value that checkStory (diff_engine.go:220-222) explicitly copied into dev.Timestamp. Every auto-inserted development is stored with the diff-engine run time instead of the original publication time.",
+      "correction": "Only assign time.Now() when development.Timestamp.IsZero(), preserving caller-supplied timestamps.",
+      "status": "RESOLVED",
+      "resolution": "Fixed in commit 5837817: changed unconditional assignment to `if development.Timestamp.IsZero() { development.Timestamp = time.Now() }`. go build ./... exit 0."
     }
   ],
   "reviewDoc": "c:\\Users\\hp\\OneDrive\\Documents\\FollowUpMedium\\.agents\\tasks\\follow-up-stories\\backend-review.md"
